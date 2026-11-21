@@ -20,7 +20,7 @@ AUTHOR = os.getenv("LINKEDIN_PERSON_URN")
 EXPIRES = os.getenv("LINKEDIN_TOKEN_EXPIRES_AT")
 
 # Pehle test ke liye "CONNECTIONS". Asli use ke liye "PUBLIC" kar dena.
-VISIBILITY = "CONNECTIONS"
+VISIBILITY = "PUBLIC"
 WAIT_SECONDS = int(os.getenv("WAIT_SECONDS", "600"))  # sirf local mode ka intezaar (seconds)
 MAX_ROUNDS = 5  # local mode mein Regenerate ki hadd
 
