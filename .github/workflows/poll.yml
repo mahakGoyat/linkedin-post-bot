@@ -1,0 +1,61 @@
+name: Button Check
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # har 30 minute mein
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linkedin-bot
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pending draft hai ya nahi
+        id: check
+        run: |
+          if [ -f pending/state.json ]; then
+            echo "found=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.found == 'yes'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Libraries install karo
+        if: steps.check.outputs.found == 'yes'
+        run: pip install -r requirements.txt
+
+      - name: Button dabaya ya nahi, check karo
+        if: steps.check.outputs.found == 'yes'
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ secrets.GROQ_MODEL }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_TOKEN_EXPIRES_AT: ${{ secrets.LINKEDIN_TOKEN_EXPIRES_AT }}
+          LINKEDIN_PERSON_URN: ${{ secrets.LINKEDIN_PERSON_URN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python linkedin_bot.py --poll
+
+      - name: Badlaav save karo
+        if: steps.check.outputs.found == 'yes'
+        run: |
+          git config user.name "linkedin-bot"
+          git config user.email "linkedin-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Pending draft update" || echo "Kuch badla nahi"
+          git push

@@ -1,0 +1,53 @@
+name: Roz ka Draft
+
+on:
+  schedule:
+    - cron: "30 3 * * *"   # roz subah 9:00 baje (India time)
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Topic (khali chhodo to topics.txt se aayega)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linkedin-bot
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Libraries install karo
+        run: pip install -r requirements.txt
+
+      - name: Draft aur poster banao, Telegram par bhejo
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ secrets.GROQ_MODEL }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_TOKEN_EXPIRES_AT: ${{ secrets.LINKEDIN_TOKEN_EXPIRES_AT }}
+          LINKEDIN_PERSON_URN: ${{ secrets.LINKEDIN_PERSON_URN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TOPIC: ${{ github.event.inputs.topic }}
+        run: python linkedin_bot.py --draft
+
+      - name: Pending draft ko repo mein save karo
+        run: |
+          git config user.name "linkedin-bot"
+          git config user.email "linkedin-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Pending draft" || echo "Kuch badla nahi"
+          git push
