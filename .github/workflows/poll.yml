@@ -2,7 +2,7 @@ name: Button Check
 
 on:
   schedule:
-    - cron: "*/30 * * * *"   # har 30 minute mein
+    - cron: "0 */2 * * *"   # har 2 ghante mein (backup)
   workflow_dispatch:
 
 permissions:
