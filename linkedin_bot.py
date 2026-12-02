@@ -3,6 +3,7 @@ import sys
 import json
 import shutil
 import http.client
+import time
 import urllib.request
 import urllib.error
 from datetime import date, datetime
@@ -12,6 +13,11 @@ try:
     load_dotenv()
 except ImportError:      # GitHub par keys Secrets se aati hain, .env ki zaroorat nahi
     pass
+
+# GitHub Secrets mein kabhi extra space ya nayi line aa jaati hai (copy karte waqt).
+# Isse "Connection error" jaisi galti aati hai, isliye sab keys se wo hata do.
+for _name, _value in list(os.environ.items()):
+    os.environ[_name] = _value.strip()
 
 TG_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 CHAT_ID = int(os.getenv("TELEGRAM_CHAT_ID", "0"))
@@ -286,6 +292,20 @@ def run_draft():
     new_draft_round(topic)
 
 
+def run_wait(minutes):
+    # Draft bhejne ke baad itne minute tak yahin ruk kar button ka intezaar karta hai.
+    # Approve dabate hi post ho jati hai, Button Check ko alag se chalana nahi padta.
+    diagnose()
+    deadline = time.time() + minutes * 60
+    print(f"Button ka intezaar kar raha hoon ({minutes} minute tak)...")
+    while os.path.exists(STATE_FILE) and time.time() < deadline:
+        run_poll(wait=25)
+    if os.path.exists(STATE_FILE):
+        send_text("Abhi tak koi button nahi dabaya. Baad mein Approve dabaogi to Button Check "
+                  "workflow post kar dega (ya use Run workflow se chalao).")
+        print("Intezaar ka time khatam, draft pending hai.")
+
+
 def remove_buttons(cq):
     # Jis message ka button dabaya, uske buttons hata deta hai (dobara na dabe)
     try:
@@ -300,17 +320,35 @@ def clear_pending():
     shutil.rmtree(STATE_DIR, ignore_errors=True)
 
 
-def run_poll():
-    # Har 30 minute chalta hai: dekhta hai ki tumne koi button dabaya ya nahi
+def diagnose():
+    # Log mein saaf dikhane ke liye: Telegram bot par koi webhook to nahi laga, kitne updates pending hain
+    try:
+        info = tg("getWebhookInfo")
+        print("Telegram webhook url:", info.get("url") or "(koi nahi)",
+              "| pending updates:", info.get("pending_update_count"),
+              "| last error:", info.get("last_error_message") or "-")
+        if info.get("url"):
+            tg("deleteWebhook", {})
+            print("Webhook mila tha, hata diya.")
+    except Exception as e:
+        print("Diagnose fail:", e)
+
+
+def run_poll(wait=0):
+    # Dekhta hai ki tumne koi button dabaya ya nahi.
+    # wait > 0 ho to Telegram se itne second tak button ka intezaar karta hai (long polling)
     if not os.path.exists(STATE_FILE):
         print("Koi pending draft nahi.")
         return
     with open(STATE_FILE, encoding="utf-8") as f:
         state = json.load(f)
 
-    updates = tg("getUpdates", {"allowed_updates": ["callback_query"]})
+    if not wait:
+        diagnose()
+    updates = tg("getUpdates", {"allowed_updates": ["callback_query"], "timeout": wait})
     if not updates:
-        print("Abhi tak koi button nahi dabaya.")
+        if not wait:
+            print("Abhi tak koi button nahi dabaya.")
         return
     # Pehle updates confirm kar do, taaki wahi button dobara na chale
     last_id = max(u["update_id"] for u in updates)
@@ -322,6 +360,7 @@ def run_poll():
         if not cq or cq["message"]["chat"]["id"] != CHAT_ID:
             continue
         action, _, draft_id = cq["data"].partition(":")
+        print("Button mila:", action, "| button ka draft id:", draft_id, "| abhi ka draft id:", state["id"])
         try:
             tg("answerCallbackQuery", {"callback_query_id": cq["id"]})
         except Exception:
@@ -358,6 +397,8 @@ def run_poll():
 if __name__ == "__main__":
     if "--draft" in sys.argv:
         run_draft()
+    elif "--wait" in sys.argv:
+        run_wait(int(os.getenv("WAIT_MINUTES", "30")))
     elif "--poll" in sys.argv:
         run_poll()
     else:
