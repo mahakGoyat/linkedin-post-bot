@@ -19,7 +19,7 @@ concurrency:
 jobs:
   draft:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 330
     env:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       GROQ_MODEL: ${{ secrets.GROQ_MODEL }}
@@ -47,7 +47,7 @@ jobs:
 
       - name: Button ka intezaar karo (Approve dabate hi post ho jayegi)
         env:
-          WAIT_MINUTES: "30"
+          WAIT_MINUTES: "300"
         run: python linkedin_bot.py --wait
 
       - name: Pending draft ko repo mein save karo
